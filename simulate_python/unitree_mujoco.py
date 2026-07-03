@@ -43,6 +43,8 @@ def SimulationThread():
 
     if config.USE_JOYSTICK:
         unitree.SetupJoystick(device_id=0, js_type=config.JOYSTICK_TYPE)
+    if not config.USE_JOYSTICK:
+        unitree.SetupDDSWireless()
     if config.PRINT_SCENE_INFORMATION:
         unitree.PrintSceneInformation()
 

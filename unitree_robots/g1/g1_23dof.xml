@@ -306,6 +306,19 @@
             </body>
           </body>
         </body>
+
+        <!-- <body name="camera_mount" pos="0.15 0 0.22">
+            <camera name="head_camera" xyaxes="1 0 0  0 0 1" fovy="60"/>
+        </body> -->
+
+         <!-- <camera name="head_camera" 
+            pos="0.15 0 0.22"      
+            xyaxes="1 0 0  0 0 1" 
+            fovy="60" 
+          /> -->
+
+          <camera name="head_camera" pos="2 2 1" xyaxes="0 1 0 1 0 0" fovy="60"/>
+          
       </body>
     </body>
     <body name="waist_roll" pos="0 0 20">

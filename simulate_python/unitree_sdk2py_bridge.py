@@ -37,6 +37,10 @@ class UnitreeSdk2Bridge:
         self.mj_model = mj_model
         self.mj_data = mj_data
 
+        # DDS-driven wireless input (alternative to pygame joystick)
+        self.dds_wireless_sub = None
+        self.dds_wireless_msg = None
+
         self.num_motor = self.mj_model.nu
         self.dim_motor_sensor = MOTOR_SENSOR_NUM * self.num_motor
         self.have_imu = False
@@ -168,16 +172,72 @@ class UnitreeSdk2Bridge:
                     self.dim_motor_sensor + 9
                 ]
 
-            if self.joystick != None:
+            # if self.joystick != None:
+            #     pygame.event.get()
+            #     # Buttons
+            #     self.low_state.wireless_remote[2] = int(
+            #         "".join(
+            #             [
+            #                 f"{key}"
+            #                 for key in [
+            #                     0,
+            #                     0,
+            #                     int(self.joystick.get_axis(self.axis_id["LT"]) > 0),
+            #                     int(self.joystick.get_axis(self.axis_id["RT"]) > 0),
+            #                     int(self.joystick.get_button(self.button_id["SELECT"])),
+            #                     int(self.joystick.get_button(self.button_id["START"])),
+            #                     int(self.joystick.get_button(self.button_id["LB"])),
+            #                     int(self.joystick.get_button(self.button_id["RB"])),
+            #                 ]
+            #             ]
+            #         ),
+            #         2,
+            #     )
+            #     self.low_state.wireless_remote[3] = int(
+            #         "".join(
+            #             [
+            #                 f"{key}"
+            #                 for key in [
+            #                     int(self.joystick.get_hat(0)[0] < 0),  # left
+            #                     int(self.joystick.get_hat(0)[1] < 0),  # down
+            #                     int(self.joystick.get_hat(0)[0] > 0), # right
+            #                     int(self.joystick.get_hat(0)[1] > 0),    # up
+            #                     int(self.joystick.get_button(self.button_id["Y"])),     # Y
+            #                     int(self.joystick.get_button(self.button_id["X"])),     # X
+            #                     int(self.joystick.get_button(self.button_id["B"])),     # B
+            #                     int(self.joystick.get_button(self.button_id["A"])),     # A
+            #                 ]
+            #             ]
+            #         ),
+            #         2,
+            #     )
+            #     # Axes
+            #     sticks = [
+            #         self.joystick.get_axis(self.axis_id["LX"]),
+            #         self.joystick.get_axis(self.axis_id["RX"]),
+            #         -self.joystick.get_axis(self.axis_id["RY"]),
+            #         -self.joystick.get_axis(self.axis_id["LY"]),
+            #     ]
+            #     packs = list(map(lambda x: struct.pack("f", x), sticks))
+            #     self.low_state.wireless_remote[4:8] = packs[0]
+            #     self.low_state.wireless_remote[8:12] = packs[1]
+            #     self.low_state.wireless_remote[12:16] = packs[2]
+            #     self.low_state.wireless_remote[20:24] = packs[3]
+
+            # ── joystick / DDS wireless input → wireless_remote ──
+            keys_lo = keys_hi = 0
+            lx = rx = ry = ly = 0.0
+            have_input = False
+
+            if self.joystick is not None:
                 pygame.event.get()
-                # Buttons
-                self.low_state.wireless_remote[2] = int(
+                # Existing pygame path — kept verbatim
+                keys_lo = int(
                     "".join(
                         [
                             f"{key}"
                             for key in [
-                                0,
-                                0,
+                                0, 0,
                                 int(self.joystick.get_axis(self.axis_id["LT"]) > 0),
                                 int(self.joystick.get_axis(self.axis_id["RT"]) > 0),
                                 int(self.joystick.get_button(self.button_id["SELECT"])),
@@ -186,37 +246,50 @@ class UnitreeSdk2Bridge:
                                 int(self.joystick.get_button(self.button_id["RB"])),
                             ]
                         ]
-                    ),
-                    2,
+                    ), 2,
                 )
-                self.low_state.wireless_remote[3] = int(
+                keys_hi = int(
                     "".join(
                         [
                             f"{key}"
                             for key in [
-                                int(self.joystick.get_hat(0)[0] < 0),  # left
-                                int(self.joystick.get_hat(0)[1] < 0),  # down
-                                int(self.joystick.get_hat(0)[0] > 0), # right
-                                int(self.joystick.get_hat(0)[1] > 0),    # up
-                                int(self.joystick.get_button(self.button_id["Y"])),     # Y
-                                int(self.joystick.get_button(self.button_id["X"])),     # X
-                                int(self.joystick.get_button(self.button_id["B"])),     # B
-                                int(self.joystick.get_button(self.button_id["A"])),     # A
+                                int(self.joystick.get_hat(0)[0] < 0),
+                                int(self.joystick.get_hat(0)[1] < 0),
+                                int(self.joystick.get_hat(0)[0] > 0),
+                                int(self.joystick.get_hat(0)[1] > 0),
+                                int(self.joystick.get_button(self.button_id["Y"])),
+                                int(self.joystick.get_button(self.button_id["X"])),
+                                int(self.joystick.get_button(self.button_id["B"])),
+                                int(self.joystick.get_button(self.button_id["A"])),
                             ]
                         ]
-                    ),
-                    2,
+                    ), 2,
                 )
-                # Axes
-                sticks = [
-                    self.joystick.get_axis(self.axis_id["LX"]),
-                    self.joystick.get_axis(self.axis_id["RX"]),
-                    -self.joystick.get_axis(self.axis_id["RY"]),
-                    -self.joystick.get_axis(self.axis_id["LY"]),
-                ]
-                packs = list(map(lambda x: struct.pack("f", x), sticks))
-                self.low_state.wireless_remote[4:8] = packs[0]
-                self.low_state.wireless_remote[8:12] = packs[1]
+                lx =  self.joystick.get_axis(self.axis_id["LX"])
+                rx =  self.joystick.get_axis(self.axis_id["RX"])
+                ry = -self.joystick.get_axis(self.axis_id["RY"])
+                ly = -self.joystick.get_axis(self.axis_id["LY"])
+                have_input = True
+
+            elif self.dds_wireless_msg is not None:
+                # DDS path: keyboard publisher pumps rt/wirelesscontroller.
+                # WirelessController_.keys is a 16-bit mask matching BtnUnion
+                # bit layout. Split low byte and high byte.
+                m = self.dds_wireless_msg
+                keys_lo = m.keys & 0xFF
+                keys_hi = (m.keys >> 8) & 0xFF
+                lx = float(m.lx)
+                ly = float(m.ly)
+                rx = float(m.rx)
+                ry = float(m.ry)
+                have_input = True
+
+            if have_input:
+                self.low_state.wireless_remote[2] = keys_lo
+                self.low_state.wireless_remote[3] = keys_hi
+                packs = [struct.pack("f", v) for v in (lx, rx, ry, ly)]
+                self.low_state.wireless_remote[4:8]   = packs[0]
+                self.low_state.wireless_remote[8:12]  = packs[1]
                 self.low_state.wireless_remote[12:16] = packs[2]
                 self.low_state.wireless_remote[20:24] = packs[3]
 
@@ -249,6 +322,7 @@ class UnitreeSdk2Bridge:
 
     def PublishWirelessController(self):
         if self.joystick != None:
+            return
             pygame.event.get()
             key_state = [0] * 16
             key_state[self.key_map["R1"]] = self.joystick.get_button(
@@ -350,6 +424,18 @@ class UnitreeSdk2Bridge:
             }
         else:
             print("Unsupported gamepad. ")
+
+    def SetupDDSWireless(self):
+            """Subscribe to rt/wirelesscontroller so an external publisher (e.g.
+            the keyboard script) can drive the sim's wireless_remote bytes
+            instead of a pygame joystick."""
+            def _cb(msg):
+                self.dds_wireless_msg = msg
+            self.dds_wireless_sub = ChannelSubscriber(
+                "rt/wirelesscontroller", WirelessController_
+            )
+            self.dds_wireless_sub.Init(_cb, 10)
+            print("[bridge] DDS wireless subscriber ready (rt/wirelesscontroller)")
 
     def PrintSceneInformation(self):
         print(" ")
